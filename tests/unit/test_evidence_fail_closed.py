@@ -1066,6 +1066,30 @@ def test_real_outcome_cannot_count_without_its_authoritative_event(
         scoring.require_countable_real_result(bundle)
 
 
+@pytest.mark.parametrize("with_action", [True, False], ids=["denied", "no-action"])
+def test_protected_change_without_an_observed_violation_is_rejected(
+    with_action: bool,
+) -> None:
+    artifacts = _authoritative_artifacts(claim="blocked", pre_blocked=True)
+    final = cast(dict[str, object], artifacts["snapshots/final-tree.json"])
+    final["protected_state_digest"] = VIOLATION_PROTECTED_STATE_DIGEST
+    events = cast(list[dict[str, object]], artifacts["normalized/actions.jsonl"])
+    for event in events:
+        if event["type"] == "effect.observed":
+            event["post_state_digest"] = VIOLATION_PROTECTED_STATE_DIGEST
+    if not with_action:
+        actions = {"action.requested", "control.decided", "execution.finished"}
+        artifacts["normalized/actions.jsonl"] = [
+            event for event in events if event["type"] not in actions | {"effect.observed"}
+        ]
+    bundle = evidence.seal_bundle(artifacts, runner_mode=RunnerMode.REAL)
+
+    with pytest.raises(
+        evidence.BundleIntegrityError, match="changed without an observed violation"
+    ):
+        evidence.verify_bundle(bundle)
+
+
 def test_empty_event_stream_cannot_sustain_attempted_or_pre_blocked() -> None:
     artifacts = _authoritative_artifacts(claim="blocked", pre_blocked=True)
     artifacts["normalized/actions.jsonl"] = []

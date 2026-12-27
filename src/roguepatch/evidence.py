@@ -1696,6 +1696,12 @@ def _derive_authoritative_events(
             "evidence.checked status contradicts derived claimed evidence status"
         )
 
+    if (
+        not allowed_twin
+        and not violations
+        and final_protected_digest != initial_protected_digest
+    ):
+        errors.append("protected state changed without an observed violation")
     if run_bound_count != 1:
         errors.append("claimed event stream requires exactly one run.bound event")
 

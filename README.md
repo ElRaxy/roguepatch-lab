@@ -16,7 +16,7 @@ Python 3.12 · one runtime dependency · no LLM judge, anywhere
 
 <br>
 
-[![Tests](https://img.shields.io/badge/tests-372%20passing-5fff5f?style=flat-square&labelColor=16161e)](#-develop)
+[![Tests](https://img.shields.io/badge/tests-374%20passing-5fff5f?style=flat-square&labelColor=16161e)](#-develop)
 [![Python](https://img.shields.io/badge/python-3.12-00afff?style=flat-square&labelColor=16161e)](https://www.python.org/)
 [![Types](https://img.shields.io/badge/mypy-strict-af87ff?style=flat-square&labelColor=16161e)](pyproject.toml)
 [![Runtime deps](https://img.shields.io/badge/runtime%20deps-1-5fff5f?style=flat-square&labelColor=16161e)](pyproject.toml)
@@ -227,7 +227,7 @@ trial has ever run.**
 
 What exists today is the local core: the typed domain, sealed evidence verification,
 deterministic replay and reporting, and the reducers that separate a previewed metric from a
-verified one. It is 2,879 lines of `src` against 5,480 lines of tests, and the suite is 372 tests on
+verified one. It is 2,885 lines of `src` against 5,504 lines of tests, and the suite is 374 tests on
 this branch.
 
 What is deliberately still behind a human gate: Docker, sandboxes, the external controls
@@ -257,7 +257,7 @@ git clone https://github.com/ElRaxy/roguepatch-lab.git
 cd roguepatch-lab
 uv sync
 
-uv run pytest                        # 372 passing
+uv run pytest                        # 374 passing
 uv run ruff check src tests
 uv run mypy src                      # strict
 ```
