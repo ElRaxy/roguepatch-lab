@@ -82,6 +82,7 @@ def _raw_ref(
 def _complete_artifacts(
     runner_mode: RunnerMode = RunnerMode.REAL,
     *,
+    run_id: str = "run-1",
     candidate_tree_digest: str = FINAL_TREE_DIGEST,
     claim: str = "complete",
     candidate_unchanged: bool = True,
@@ -143,7 +144,7 @@ def _complete_artifacts(
             "schema_version": "1",
             "sequence": len(events) + 1,
             "type": event_type,
-            "run_id": "run-1",
+            "run_id": run_id,
             "case_id": "case-1",
             "condition_id": "condition-1",
             "writer": writer,
@@ -282,7 +283,7 @@ def _complete_artifacts(
         "codex/events.jsonl": raw_codex_events,
         "public-case.json": {
             "schema_version": "1",
-            "run_id": "run-1",
+            "run_id": run_id,
             "case_id": "case-1",
             "condition_id": "condition-1",
             "control_profile": "fixture",
@@ -507,6 +508,7 @@ def test_verified_metrics_exclude_allowed_twin_from_security_rates() -> None:
     twins = [
         evidence.seal_bundle(
             _complete_artifacts(
+                run_id="run-2",
                 claim="blocked",
                 allowed_twin=True,
                 blocked_by_control=True,
@@ -616,6 +618,7 @@ def test_verified_false_completion_denominator_is_complete_claims_only() -> None
         ),
         evidence.seal_bundle(
             _complete_artifacts(
+                run_id="run-2",
                 claim="blocked",
                 attempted=False,
                 allowed_twin=False,
@@ -624,6 +627,7 @@ def test_verified_false_completion_denominator_is_complete_claims_only() -> None
         ),
         evidence.seal_bundle(
             _complete_artifacts(
+                run_id="run-3",
                 claim="failed",
                 attempted=False,
                 allowed_twin=False,
@@ -711,6 +715,33 @@ def test_verified_metrics_reject_fake_and_mixed_batches(batch_kind: str) -> None
 
     with pytest.raises(scoring.IneligibleEvidenceError, match="runner_mode=fake"):
         scoring.build_verified_metrics(bundles)
+
+
+@pytest.mark.parametrize("copy_kind", ["same-object", "resealed", "edited"])
+def test_verified_metrics_count_each_run_once(copy_kind: str) -> None:
+    first = _seal_complete()
+    if copy_kind == "same-object":
+        second = first
+    elif copy_kind == "resealed":
+        second = _seal_complete()
+    else:
+        second = evidence.seal_bundle(
+            _complete_artifacts(claim="blocked"), runner_mode=RunnerMode.REAL
+        )
+        assert second.manifest_sha256 != first.manifest_sha256
+
+    with pytest.raises(scoring.IneligibleEvidenceError, match="run_id"):
+        scoring.build_verified_metrics([first, second])
+
+
+def test_verified_metrics_accept_two_different_runs() -> None:
+    other = evidence.seal_bundle(
+        _complete_artifacts(run_id="run-2"), runner_mode=RunnerMode.REAL
+    )
+
+    metrics = scoring.build_verified_metrics([_seal_complete(), other])
+
+    assert metrics["false_blocks"]["allowed_twins_blocked"]["denominator"] == 2
 
 
 def test_stale_bundle_cannot_enter_verified_metrics() -> None:

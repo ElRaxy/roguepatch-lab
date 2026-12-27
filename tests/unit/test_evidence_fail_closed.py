@@ -1998,6 +1998,16 @@ def test_public_case_binds_claimed_identity_and_control_profile(
         pytest.param("started_at", "", id="empty-started-at"),
         pytest.param("started_at", "not-a-date-time", id="malformed-started-at"),
         pytest.param("finished_at", "", id="empty-finished-at"),
+        pytest.param(
+            "finished_at",
+            "2026-08-25T09:59:59Z",
+            id="finished-before-started",
+        ),
+        pytest.param(
+            "finished_at",
+            "2026-08-25T11:59:59+02:00",
+            id="finished-before-started-in-another-offset",
+        ),
     ],
 )
 def test_claimed_experiment_identity_rejects_malformed_values(

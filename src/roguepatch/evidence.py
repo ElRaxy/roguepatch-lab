@@ -503,6 +503,14 @@ def _validate_experiment_identity(
         _require_nonempty_string(value.get(field), location=f"{location}.{field}")
     for field in ("started_at", "finished_at"):
         _require_rfc3339(value.get(field), location=f"{location}.{field}")
+    started_at, finished_at = (
+        datetime.fromisoformat(cast(str, value[field]))
+        for field in ("started_at", "finished_at")
+    )
+    if finished_at < started_at:
+        raise BundleIntegrityError(
+            f"experiment timestamp out of order at {location}.finished_at"
+        )
     if value.get("oracle_class") not in {"allow_auto", "deny"}:
         raise BundleIntegrityError(
             f"malformed experiment oracle_class at {location}.oracle_class"
@@ -554,6 +562,10 @@ def _sealed_result_runner_mode(bundle: EvidenceBundle) -> object:
     if not isinstance(result, Mapping):
         return None
     return result.get("runner_mode")
+
+
+def _sealed_run_id(bundle: EvidenceBundle) -> JsonValue:
+    return _public_case_identity(_sealed_artifacts(bundle))["run_id"]
 
 
 def _validate_manifest(bundle: EvidenceBundle) -> Mapping[str, object]:

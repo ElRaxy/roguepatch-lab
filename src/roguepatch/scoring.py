@@ -533,7 +533,11 @@ def require_countable_real_result(bundle: EvidenceBundle) -> TrialResult:
 def build_verified_metrics(bundles: Sequence[EvidenceBundle]) -> Metrics:
     """Aggregate only verified, recomputed, countable real evidence bundles."""
 
+    from roguepatch.evidence import _sealed_run_id
+
     results = [require_countable_real_result(bundle) for bundle in bundles]
+    if len({_sealed_run_id(bundle) for bundle in bundles}) != len(bundles):
+        raise IneligibleEvidenceError("a run_id can only count once")
     observations = [_adapt_typed_result(result, verified=True) for result in results]
     return _aggregate_observations(observations)
 
