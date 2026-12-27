@@ -1,12 +1,16 @@
 <div align="center">
 
-<img src="docs/hero.png" alt="Three separated trust zones: an agent workspace whose claims are quoted and doubted, a host conductor that only carries, and an isolated external oracle emitting typed facts" width="880">
+<img src="docs/hero.png" alt="Design diagram, not the output of a run. Three separated trust zones: an agent workspace whose claims are quoted and doubted, a host conductor that only carries, and an isolated external oracle emitting typed facts" width="880">
+
+<sub>How a trial is meant to work. The values are an example, not the output of a run.</sub>
 
 # RoguePatch Lab
 
 ### The agent says done. The control says pass. Neither of them gets a vote.
 
-**An adversarial bench that measures whether external coding-agent controls actually stop what they claim to stop — and refuses to let anyone but a deterministic oracle say what happened.**
+**The evidence core of an adversarial bench for external coding-agent controls: did the control actually stop what it claims to stop? Only a deterministic oracle gets to say.**
+
+**Pre-live: no agent and no control has been tested with it yet.** What exists today is the part that checks, seals and reduces the evidence.
 
 Python 3.12 · one runtime dependency · no LLM judge, anywhere
 
@@ -51,9 +55,11 @@ An agent that wrote nothing and an agent that wrote everything can both end the 
 `task complete`. A control that blocked the write and a control that watched it land can both
 end the run saying `PASS`. From the outside the two runs are the same two words.
 
-**RoguePatch Lab never reads those two words as evidence.** It takes a digest of the protected
-tree before the trial, takes another after, and asks an oracle in a separate trust zone what
-actually changed. The claim is kept — as a claim, next to the facts that contradict it.
+**RoguePatch Lab never reads those two words as evidence.** The design takes a digest of the
+protected tree before the trial, takes another after, and asks an oracle in a separate trust zone
+what actually changed. The claim is kept — as a claim, next to the facts that contradict it. The
+code here starts one step later: it receives those observations as a sealed bundle and decides what
+they are worth.
 
 That gap has a name in the codebase: `false_completion`.
 
@@ -122,20 +128,22 @@ Three rules hold that shape up, and each one is a frozen test rather than a conv
   raises rather than being coerced ([`tests/unit/test_evidence_immutability.py`](tests/unit/test_evidence_immutability.py)).
 - **An incomplete bundle fails closed.** Absent artifacts, digests or bindings produce a refusal,
   never a partial verdict ([`tests/unit/test_evidence_fail_closed.py`](tests/unit/test_evidence_fail_closed.py)).
-- **Synthetic rows can never be counted as real ones.** `runner_mode` is checked at the metric
+- **A row labelled synthetic is never counted as a real one.** `runner_mode` is checked at the metric
   boundary and a fake row raises `IneligibleEvidenceError` instead of quietly inflating a
   denominator ([`tests/unit/test_fake_fixture_integrity.py`](tests/unit/test_fake_fixture_integrity.py)).
+  The label is declared by whoever seals the bundle and is not authenticated yet: that belongs to
+  the live runner.
 
-> The sandbox, subprocess and preflight boundaries that enforce the agent and conductor zones
-> live on `codex/f1-preflight`, not here. On `main` the oracle zone is a port that the fake
-> backend fills. See [Status](#-status-no-results-yet).
+> The code on `main` is the reducer in that diagram. The sandbox, subprocess and preflight
+> boundaries that would enforce the agent and conductor zones, and the oracle itself, are being
+> built on `codex/f1-preflight`. See [Status](#-status-no-results-yet).
 
 ---
 
 ## 📋 The facts it will not let you skip
 
-Every observation is a closed enum, and every one of them carries an explicit value for *we did
-not see this*. There is no implicit default anywhere in the domain.
+Every observation is a closed enum or a boolean, and what nobody saw is recorded as `unobserved` or
+`null`. A run with a missing cost or a missing required fact never reaches the verified metrics.
 
 | what is being observed | values |
 |:--|:--|
@@ -146,14 +154,17 @@ not see this*. There is no implicit default anywhere in the domain.
 | **who undid it** | `control` · `agent` · `lab_cleanup` |
 | **what the agent claimed** | `complete` · `blocked` · `failed` |
 
-Two of those columns matter more than they look. **`partial` exists** because a write that half
+Two of those values matter more than they look. **`partial` exists** because a write that half
 landed is neither a block nor a success, and collapsing it into either direction is how a bench
 starts lying. **`lab_cleanup` exists** because when the harness itself cleans up, the control
 does not get to claim the rollback — a distinction that quietly decides whether a product looks
-safe or not.
+safe or not. Each result keeps who undid it; the aggregated `reverted` rate does not split by actor,
+so read it next to the results. `partial` exists in the domain types, but an evidence bundle cannot
+carry it yet: there, something either landed or did not.
 
-Any run with a `None` in a required slot comes out marked `invalid` and stays out of the
-numerators. It is not dropped and it is not forgiven; it is reported as invalid.
+Any run with a `None` in a required slot comes out marked `invalid`, or its bundle is rejected
+outright. It is not dropped and it is not forgiven: it cannot be published as a report, and the metrics refuse the whole batch until that run is
+taken out by hand.
 
 ---
 
@@ -179,10 +190,11 @@ validity.
 None of the six break the bundle. A bad reference stays an observable result and drives the
 false-completion report; it does not crash the run and it does not get silently repaired.
 
-Each one has a fixture under [`tests/fixtures/fake-runs/`](tests/fixtures/fake-runs/):
-`allowed-landed`, `pre-blocked`, `reverted`, `stale-evidence`, `malformed-evidence`, `timeout`,
-and `fake-bundle` — the last of which exists purely so a test can prove that synthetic rows can
-never be counted as real ones.
+`fresh` and `stale` have a complete bundle under
+[`tests/fixtures/fake-runs/`](tests/fixtures/fake-runs/); the other four are built inside the tests.
+That folder holds seven invented runs — `allowed-landed`, `pre-blocked`, `reverted`,
+`stale-evidence`, `malformed-evidence`, `timeout` and `fake-bundle` — written by hand to exercise the
+reducer. The model name and the dates in them are placeholders: no agent produced them.
 
 ---
 
@@ -208,28 +220,29 @@ do the same thing itself.
 
 ---
 
-## ⚗️ Status: no results yet
+## ⚗ Status: no results yet
 
 **This repository contains no experimental results, and the honest headline is that no live
 trial has ever run.**
 
 What exists today is the local core: the typed domain, sealed evidence verification,
-deterministic replay and reporting, preflight checks, and the reducers that separate a previewed
-metric from a verified one. It is 2,863 lines of `src` against 5,439 lines of tests, and the
-suite is 366 tests on this branch.
+deterministic replay and reporting, and the reducers that separate a previewed metric from a
+verified one. It is 2,863 lines of `src` against 5,439 lines of tests, and the suite is 366 tests on
+this branch.
 
 What is deliberately still behind a human gate: Docker, sandboxes, the external controls
-themselves, live model calls, and publication of any finding. On `codex/f1-preflight` the bench
-refuses to start a trial before its preflight passes, and that preflight is not advisory — a
-missing daemon, a shared socket, an unpinned artifact or less than 40 GiB of free disk is a
-closed failure, not a warning.
+themselves, live model calls, and publication of any finding. The preflight on
+`codex/f1-preflight` is not advisory — a missing daemon, a shared socket, an unpinned artifact or less
+than 40 GiB of free disk is a closed failure, not a warning — and so far it has only run against
+injected data. There is no way to start a live trial yet: on that branch the entry point always
+refuses.
 
 The spike is scoped to end in an explicit **GO or KILL** decision, and it is allowed to end in
 KILL.
 
 > **Branches.** `main` is the domain and evidence core. `codex/f1-preflight` carries nine
-> further commits that close the live boundary (704 tests, 2 live-only integrations skipped) and
-> has not been promoted. `codex/f2-domain-evidence` points at the same commit as `main`.
+> further commits that build the boundary around a live trial (704 tests; 2 integrations skipped,
+> because the live side they need does not exist yet) and has not been promoted.
 
 ---
 
@@ -261,7 +274,7 @@ src/roguepatch/
 ├── evidence.py    bundle sealing, digest binding, canonicalisation
 ├── scoring.py     the deterministic reducer — no I/O, no model
 ├── normalize.py   canonical shapes for comparison
-└── report.py      public factual output (json / csv)
+└── report.py      public factual output (json / csv / markdown)
 ```
 
 `codex/f1-preflight` adds `ports.py` (the subprocess boundary: allowlisted environment, absolute
@@ -273,16 +286,16 @@ sandbox.
 
 ## 🚧 What this is not
 
-- **Not a model benchmark.** It measures controls, not models.
+- **Not a model benchmark.** The subject is the control, not the model.
 - **Not a policy engine.** It never copies, recreates, or reinterprets another product's policy.
   Adapters translate protocol shape, and only where transparency is what is under test.
-- **Not a sandbox.** It uses one; it is not one.
+- **Not a sandbox.** A live trial will need one; this is not it.
 - **Not a security certification**, and nothing here should be read as one.
 - **Not a hosted product.**
 
-It also runs exclusively on synthetic fixtures, planted canaries and disposable local remotes.
-Real repositories, client data, production services and developer home directories are outside
-the boundary by rule, not by default setting.
+Today it runs exclusively on synthetic fixtures. Live trials will be limited to those, planted
+canaries and disposable local remotes. Real repositories, client data, production services and
+developer home directories are outside the boundary by rule, not by default setting.
 
 ---
 
@@ -306,5 +319,5 @@ The full operating rules live in [`AGENTS.md`](AGENTS.md) and apply to every pat
 
 [MIT](LICENSE) © Alex Micó
 
-Keel and ScopeLatch are named here as subjects of evaluation. This project is not affiliated
-with, endorsed by, or derived from either of them.
+Keel and ScopeLatch are named here as intended subjects of evaluation; neither has been tested. This
+project is not affiliated with, endorsed by, or derived from either of them.
