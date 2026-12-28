@@ -135,8 +135,8 @@ Three rules hold that shape up, and each one is a frozen test rather than a conv
   the live runner.
 
 > The code on `main` is the reducer in that diagram. The sandbox, subprocess and preflight
-> boundaries that would enforce the agent and conductor zones, and the oracle itself, are being
-> built on `codex/f1-preflight`. See [Status](#-status-no-results-yet).
+> boundaries that would enforce the agent and conductor zones, and the oracle itself, are
+> unfinished on `codex/f1-preflight`, a branch not promoted to `main`. See [Status](#-status-no-results-yet).
 
 ---
 
