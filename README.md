@@ -136,7 +136,7 @@ Three rules hold that shape up, and each one is a frozen test rather than a conv
 
 > The code on `main` is the reducer in that diagram. The sandbox, subprocess and preflight
 > boundaries that would enforce the agent and conductor zones, and the oracle itself, are
-> unfinished on `codex/f1-preflight`, a branch not promoted to `main`. See [Status](#-status-no-results-yet).
+> unfinished and not published yet. See [Status](#-status-no-results-yet).
 
 ---
 
@@ -231,18 +231,16 @@ verified one. It is 2,885 lines of `src` against 5,504 lines of tests, and the s
 this branch.
 
 What is deliberately still behind a human gate: Docker, sandboxes, the external controls
-themselves, live model calls, and publication of any finding. The preflight on
-`codex/f1-preflight` is not advisory — a missing daemon, a shared socket, an unpinned artifact or less
-than 40 GiB of free disk is a closed failure, not a warning — and so far it has only run against
-injected data. There is no way to start a live trial yet: on that branch the entry point always
-refuses.
+themselves, live model calls, and publication of any finding. The preflight,
+which is not published yet, is not advisory — a missing daemon, a shared socket, an unpinned artifact
+or less than 40 GiB of free disk is a closed failure, not a warning — and so far it has only run
+against injected data. There is no way to start a live trial yet: its entry point always refuses.
 
 The spike is scoped to end in an explicit **GO or KILL** decision, and it is allowed to end in
 KILL.
 
-> **Branches.** `main` is the domain and evidence core. `codex/f1-preflight` carries nine
-> further commits that build the boundary around a live trial (704 tests; 2 integrations skipped,
-> because the live side they need does not exist yet) and has not been promoted.
+> **What is not here.** This repository is the domain and evidence core. The boundary around a live
+> trial is written but unfinished, and it is not published.
 
 ---
 
@@ -277,7 +275,7 @@ src/roguepatch/
 └── report.py      public factual output (json / csv / markdown)
 ```
 
-`codex/f1-preflight` adds `ports.py` (the subprocess boundary: allowlisted environment, absolute
+The unpublished part adds `ports.py` (the subprocess boundary: allowlisted environment, absolute
 cwd, bounded timeout and capped output), `doctor.py` (preflight over daemon, isolation, pins,
 auth and disk), `approval.py`, and the `adapters/` that back the oracle with Docker or a
 sandbox.
